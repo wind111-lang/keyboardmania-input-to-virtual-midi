@@ -8,14 +8,37 @@ HIDの製造元名（`Manufacturer`）が `KONAMI`、`ProductID` が `0x0010` �
 `--product-id` で製品IDを変更できます。`--vendor-id` を明示すると、製造元名の代わりに指定した数値のVendor IDで検索します。
 対象の Keyboardmania 専用コントローラーがまだ認識されていない場合、入力読み取りはデバイスが認識されるまで待機します。
 
-## Setup
-macOS または Windows と、FFI を有効にした PHP 8.5 以降の CLI、Composer が必要です。Windows では公式 x64 版 PHP の `php.ini` で `extension_dir = "ext"` と `extension=ffi` を有効にしてください。
+## セットアップ
+
+- [macOS](#macos-セットアップ) ／ [macOSのトラブルシューティング](#macos-トラブルシューティング)
+- [Windows](#windows-セットアップ) ／ [Windowsのトラブルシューティング](#windows-トラブルシューティング)
+
+### macOS セットアップ
+
+FFI を有効にした PHP 8.5 以降の CLI と Composer が必要です。コントローラーを USB でつなぎ、リポジトリのルートで次を実行します。
 
 ```sh
 composer install
+php run.php
 ```
 
-### Windows で DAW に接続する
+起動中に CoreMIDI の仮想入力 `KeyboardMania Virtual MIDI` が作られます。GarageBand などの DAW でソフトウェア音源トラックを作り、MIDI 入力を選べる場合はこの名前を選びます。GarageBand ではソフトウェア音源トラックを選択して弾きます。
+
+### Windows セットアップ
+
+1. Windows 用の PHP 8.5 以降の CLI（x64 推奨）と Composer を用意し、両方を PATH に追加します。
+2. PowerShell で `php --ini` を実行し、CLI が読み込む `php.ini` を確認します。設定ファイルが未作成なら、PHP フォルダーの `php.ini-development` を同じフォルダーに `php.ini` としてコピーします。次の設定を有効にします。相対パスで拡張を読めない場合は `extension_dir` に PHP の `ext` フォルダーの絶対パスを指定します。
+
+   ```ini
+   extension_dir = "ext"
+   extension=ffi
+   ```
+
+3. リポジトリのルートを PowerShell で開き、`php --ri ffi` で FFI が有効なことを確認してから `composer install` を実行します。
+4. コントローラーを USB でつなぎます。LMMS を使う場合は [LMMS の起動手順](#windows-で-lmms-のピアノを弾く)、別の DAW や既存の仮想ポートを使う場合は [手動接続](#windows-で-daw-に手動接続する)に進みます。
+
+
+#### Windows で DAW に手動接続する
 
 1. Windows MIDI Services のループバック設定が使える場合は、`KeyboardMania Virtual MIDI` という名前の Basic Loopback を作ります。A/B ペアを使う場合はアプリの送信先を A、DAW の入力を B にします。loopMIDI を使う場合は同名のポートを作成して起動したままにしてください。
 2. `php run.php --list-midi-outputs` で Windows が公開している出力名を確認します。既定名なら `php run.php` で接続します。別名なら下の例のように一覧の名前を指定します。同名のポートが複数ある場合は、その時点の一覧の番号も指定できます（例 `--midi-source "#2"`）。
@@ -29,7 +52,7 @@ php run.php --midi-source "KeyboardMania Virtual MIDI"
 
 ポート一覧にシンセサイザーしか表示されない場合は、先にループバックを作成してください。ポートの作成は Windows 側で行います。`--output json` と `--dump-hid` では MIDI ポートの準備は不要です。[Windows MIDI Loopback Setup](https://microsoft.github.io/MIDI/tools/midiloopbacksetup/) ／ [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)
 
-### Windows で LMMS のピアノを弾く
+#### Windows で LMMS のピアノを弾く
 
 1. [LMMS 公式の Windows 64-bit 版](https://github.com/LMMS/lmms/releases/tag/v1.2.2) をインストールします。動作確認版は 1.2.2 です。上記の PHP・Composer の準備を済ませ、編集中の LMMS プロジェクトを保存して閉じます。
 2. コントローラーを USB 接続し、鍵盤を離して、リポジトリ直下の **Start-KeyboardMania-LMMS.cmd** をダブルクリックします。Windows MIDI Services の A/B ループバックが使える環境では、初回またはサービス再起動後にポートを作成します。送信先は `KeyboardMania Send`、LMMS の入力は `KeyboardMania DAW`（チャンネル1）です。
@@ -123,28 +146,65 @@ php run.php --midi-channel 1
 起動すると `Press Ctrl+C to stop.` が表示されます。対象の Keyboardmania 専用コントローラーがまだ認識されていない場合は、デバイスが認識されるまで待機します。
 音楽アプリ側では、macOS の場合は `KeyboardMania Virtual MIDI`、Windows の場合はループバックの受信側を選択してください。
 
-## Troubleshooting
+## トラブルシューティング
 
-GarageBand で音が鳴らない場合は、まず次のコマンドで CoreMIDI だけを確認してください。
+### macOS トラブルシューティング
+
+GarageBand では、ソフトウェア音源トラックを作って選択し、次のテストノートを送ります。テスト音は Ctrl+C で止められます。
 
 ```sh
 php run.php --test-note C4
 ```
 
-GarageBand 側ではソフトウェア音源トラックを作成し、そのトラックを選択した状態にします。`php run.php --test-note C4` で音が鳴れば、CoreMIDI と GarageBand の設定は通っています。
-テストノートは鳴るのに Keyboardmania controller で鳴らない場合は、次のコマンドで HID input が変化しているか、さらに `note_down` / `note_up` に変換されているか確認してください。MIDI 送信は通常どおり行います。
-```sh
-php run.php --debug-events
+テストノートが鳴って実機だけ鳴らない場合は、`php run.php --debug-events` で `note_down` / `note_up` を確認します。何も出ない場合は、`php run.php --dump-hid --dump-hid-snapshots` を実行して鍵盤を押し、`hid_button_change` やスナップショットの `raw_value` が変わるか確認してください。HID の値が変わる場合は `config/keymap.json` の鍵盤割り当てを確認します。
+
+### Windows トラブルシューティング
+
+以下はリポジトリのルートにある PowerShell で実行します。MIDI のテストノートを手動で送る場合は、同じポートへ送信しているブリッジを先に停止します。専用ランチャーで起動した場合は LMMS を閉じてブリッジを止め、LMMS 単体で `.keyboardmania/KeyboardMania-Piano.mmp` を開き直すと、MIDI の受信だけを確認できます。
+
+#### 1. PHP が起動しない
+
+```powershell
+Get-Command php, composer
+php -v
+php --ini
+php --ri ffi
 ```
 
-`--debug-events` で何も出ない場合は、変換前の HID raw 値を見ます。
-```sh
-php run.php --dump-hid
+- PHP 8.5 未満や意図しない PHP が表示されたら、PATH を確認します。
+- `Extension 'ffi' not present` や DLL 読み込みエラーが出たら、CLI が読む `php.ini` と `extension_dir`、`extension=ffi` を確認します。FFI が制限されているというエラーなら、`php -d ffi.enable=true run.php --list-midi-outputs` で設定が原因か切り分けられます。
+- `vendor/autoload.php` が見つからなければ `composer install` を実行します。LMMS 起動スクリプトのブリッジ側エラーは `.keyboardmania/bridge.log` も確認してください。
+
+#### 2. 仮想 MIDI ポートが見つからない
+
+```powershell
+php run.php --list-midi-outputs
 ```
 
-鍵盤を押しても `hid_button_change` が出ない場合は、鍵盤を押したまま1秒ごとの `hid_snapshot` を確認してください。
-```sh
+- LMMS 起動スクリプトの既定は、送信側が `KeyboardMania Send`、LMMS の入力が `KeyboardMania DAW` です。手動で A/B ペアを用意した場合も、ツールを A の出力、DAW を B の入力につなぎます。Basic Loopback や loopMIDI は、対応する入出力を同じポート名で選びます。
+- `Microsoft GS Wavetable Synth` しか表示されない場合、DAWへつなぐループバックは一覧にありません。[手動接続](#windows-で-daw-に手動接続する)に沿ってポートを作り、DAW を開き直してください。
+- `MIDI output … unavailable` なら、一覧に出た送信側の名前を `--midi-source` に指定します。名前が重複する場合はその時点の `"#番号"` も使えます。ポートを開けない場合は、同じポートを開いている別の送信アプリを閉じて再試行します。
+
+#### 3. DAW が鳴らない
+
+受信側を DAW で有効にし、ツールから C4 を送ります。コントローラーを外した状態でも試せます。手動で別名のポートを作った場合は、コマンドの送信先を置き換えてください。
+
+```powershell
+php run.php --midi-source "KeyboardMania Send" --midi-channel 1 --test-note C4
+```
+
+- MIDI の反応がなければ、送信側と受信側の組み合わせ、DAW の入力、チャンネルを確認します。LMMS では設定の MIDI インターフェースで **WinMM MIDI** を使い、楽器トラックの MIDI 入力に `KeyboardMania DAW`、チャンネル **1** を指定します。設定を変えたら LMMS を開き直します。
+- MIDI の反応はあるのに無音なら、ソフト音源がロードされているか、トラックがミュートされていないか、DAW のオーディオ出力先を確認します。LMMS では楽器ウィンドウの画面上の鍵盤をクリックすれば、MIDI 入力と独立に発音を確認できます。DAW に入力モニターの設定がある場合はオンにします。
+
+#### 4. テストノートは鳴るが実機だけ鳴らない
+
+テストノートを Ctrl+C で止め、鍵盤を離してから次を実行します。
+
+```powershell
 php run.php --dump-hid --dump-hid-snapshots
+php run.php --output json
 ```
 
-snapshot 内の `raw_value` が変わっていれば keymap/変換側、変わっていなければ HID の読み取り側を見直します。
+- それぞれ別に実行し、Ctrl+C で止めて切り替えます。1つ目で鍵盤の `hid_button_change`、2つ目で変換後の `note_down` / `note_up` を確認します。どちらも仮想 MIDI ポートなしで実行できます。
+- `Waiting for the KeyboardMania controller` のままなら、USB を挿し直してデバイス マネージャーを確認します。デバイスのハードウェア ID が `VID_0507&PID_0010` の場合は、製造元文字列による照合を数値 ID に切り替えて `php run.php --dump-hid --vendor-id 0x0507 --product-id 0x0010` を試せます。
+- HID 値が変わるのにノートが出ない、または違う音が出る場合は、ログに出た `button` 番号と `config/keymap.json` の `keys` を照合してください。鍵盤の反応が反転する場合は、すべての鍵盤を離してから起動し直してください。接続時の状態を基準に押す・離すを判定します。
