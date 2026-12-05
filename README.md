@@ -29,6 +29,21 @@ php run.php --midi-source "KeyboardMania Virtual MIDI"
 
 ポート一覧にシンセサイザーしか表示されない場合は、先にループバックを作成してください。ポートの作成は Windows 側で行います。`--output json` と `--dump-hid` では MIDI ポートの準備は不要です。[Windows MIDI Loopback Setup](https://microsoft.github.io/MIDI/tools/midiloopbacksetup/) ／ [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)
 
+### Windows で LMMS のピアノを弾く
+
+1. [LMMS 公式の Windows 64-bit 版](https://github.com/LMMS/lmms/releases/tag/v1.2.2) をインストールします。動作確認版は 1.2.2 です。上記の PHP・Composer の準備を済ませ、編集中の LMMS プロジェクトを保存して閉じます。
+2. コントローラーを USB 接続し、鍵盤を離して、リポジトリ直下の **Start-KeyboardMania-LMMS.cmd** をダブルクリックします。Windows MIDI Services の A/B ループバックが使える環境では、初回またはサービス再起動後にポートを作成します。送信先は `KeyboardMania Send`、LMMS の入力は `KeyboardMania DAW`（チャンネル1）です。
+3. LMMS が開いたらそのまま弾けます。初回設定が表示されたら MIDI インターフェースは **WinMM MIDI** を選んでください。終了は LMMS のウィンドウを閉じます。
+
+音色には LMMS 付属のピアノサンプル `instruments/piano02.ogg` を使用します。リポジトリのテンプレートには、音源ファイルへの参照とトラック設定だけが入っています。手元のプロジェクトは初回に `.keyboardmania/KeyboardMania-Piano.mmp` に生成し、次回からは保存済みの曲を開きます。接続エラーは同じフォルダーの `bridge.log` で確認できます。
+
+LMMS や PHP を別の場所に置いた場合はパスを指定できます。既存の loopMIDI ポート等を使う場合は送信先・受信元を指定してください。入力ポート名はプロジェクト作成時に設定するため、接続先を変える場合は新しい `-ProjectPath` を指定するか、既存トラックの MIDI 入力を変更します。
+
+```powershell
+.\Start-KeyboardMania-LMMS.cmd -LmmsExe "D:\Music\LMMS\lmms.exe" -PhpExe "D:\PHP\php.exe"
+.\Start-KeyboardMania-LMMS.cmd -MidiOutPort "My Loop" -MidiInPort "My Loop" -ProjectPath ".\My-Piano.mmp"
+```
+
 ## Structure
 
 `src/Application` : CLI の引数処理と各部品の組み立てを担当します。
