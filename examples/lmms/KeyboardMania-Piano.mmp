@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE lmms-project>
+<lmms-project type="song" version="1.0" creator="LMMS" creatorversion="1.2.2">
+  <head bpm="120" mastervol="75"/>
+  <song>
+    <trackcontainer type="song" visible="1">
+      <track type="0" name="KeyboardMania - Acoustic Piano">
+        <!-- The factory sample is C3. LMMS counts keyboard keys from C0. -->
+        <instrumenttrack vol="80" basenote="36">
+          <instrument name="audiofileprocessor">
+            <audiofileprocessor src="instruments/piano02.ogg" amp="100" sframe="0" eframe="1" looped="0"/>
+          </instrument>
+          <eldata>
+            <elvol amt="1" att="0" hold="0" dec="0" sustain="1" rel="0.15"/>
+          </eldata>
+          <midiport readable="1" writable="0" inputchannel="1" inports="KeyboardMania DAW"/>
+        </instrumenttrack>
+      </track>
+    </trackcontainer>
+  </song>
+</lmms-project>

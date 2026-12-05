@@ -68,6 +68,9 @@ namespace {
         }
     }
 
+    class_alias(CoreMidiOutput::class, \KeyboardManiaInputToVirtualMidi\Output\WinMmOutput::class);
+    class_alias(HidInputToVirtualMidi::class, \KeyboardManiaInputToVirtualMidi\Input\WindowsHidInput::class);
+
     $root = dirname(__DIR__);
     $app = new ConsoleApplication($root);
     $parse = new ReflectionMethod($app, 'parseArguments');
