@@ -1,6 +1,5 @@
 # keyboardmania-input-to-virtual-midi
-Keyboardmania 専用コントローラーの HID input を読み取り、CoreMIDI の仮想MIDI source として出力するための PHP ツールです。
-GarageBand、MainStage、Logic Pro、REAPER など、CoreMIDI 入力を扱える macOS アプリで利用できます。
+Keyboardmania 専用コントローラーの鍵盤を MIDI ノートに変換する PHP ツールです。macOS では CoreMIDI の仮想ソースを作成し、Windows では WinMM を通して選択した MIDI 出力ポートへ送信します。
 
 ## Target Device
 
@@ -10,26 +9,40 @@ HIDの製造元名（`Manufacturer`）が `KONAMI`、`ProductID` が `0x0010` �
 対象の Keyboardmania 専用コントローラーがまだ認識されていない場合、入力読み取りはデバイスが認識されるまで待機します。
 
 ## Setup
-macOS と PHP 8.5 が必要です。
+macOS または Windows と、FFI を有効にした PHP 8.5 以降の CLI、Composer が必要です。Windows では公式 x64 版 PHP の `php.ini` で `extension_dir = "ext"` と `extension=ffi` を有効にしてください。
 
 ```sh
 composer install
 ```
 
+### Windows で DAW に接続する
+
+1. Windows MIDI Services のループバック設定が使える場合は、`KeyboardMania Virtual MIDI` という名前の Basic Loopback を作ります。A/B ペアを使う場合はアプリの送信先を A、DAW の入力を B にします。loopMIDI を使う場合は同名のポートを作成して起動したままにしてください。
+2. `php run.php --list-midi-outputs` で Windows が公開している出力名を確認します。既定名なら `php run.php` で接続します。別名なら下の例のように一覧の名前を指定します。同名のポートが複数ある場合は、その時点の一覧の番号も指定できます（例 `--midi-source "#2"`）。
+3. DAW で対応する MIDI 入力を有効にし、ソフト音源トラックの入力モニターをオンにします。最初にテストノートを送り、Ctrl+C で止めてから、鍵盤を離した状態で通常モードを起動してください。接続時の値を鍵盤の初期状態として読み取ります。
+
+```powershell
+php run.php --list-midi-outputs
+php run.php --midi-source "KeyboardMania Virtual MIDI" --test-note C4
+php run.php --midi-source "KeyboardMania Virtual MIDI"
+```
+
+ポート一覧にシンセサイザーしか表示されない場合は、先にループバックを作成してください。ポートの作成は Windows 側で行います。`--output json` と `--dump-hid` では MIDI ポートの準備は不要です。[Windows MIDI Loopback Setup](https://microsoft.github.io/MIDI/tools/midiloopbacksetup/) ／ [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)
+
 ## Structure
 
 `src/Application` : CLI の引数処理と各部品の組み立てを担当します。
 
-`src/Input` : HID device の検出、IOHID element の読み取り、raw HID dump を担当します。
+`src/Input` : HID device の検出、macOS / Windows の HID 入力の読み取り、raw HID dump を担当します。
 
 `src/Mapping` : HID の button/axis event を note/control event に変換します。鍵盤割り当ては `config/keymap.json` で調整します。
 
-`src/Output` : 変換後の event をJSON、CoreMIDI、または両方に出力します。
+`src/Output` : 変換後の event を JSON、MIDI、または両方に出力します。
 
 `src/Contract` : output 実装が満たす interface を置いています。
 
 ## Usage
-Keyboardmania 専用コントローラーの HID device を読み取り、既定で `KeyboardMania Virtual MIDI` という名前の CoreMIDI source を作ります。
+Keyboardmania 専用コントローラーの HID device を読み取り、macOS では `KeyboardMania Virtual MIDI` という名前の CoreMIDI source を作ります。Windows では同名の出力ポートを開きます。
 
 ```sh
 php run.php
@@ -64,20 +77,20 @@ php run.php --vendor-id 0x0507 --product-id 0x0010
 
 `--vendor-id=ID`、`--product-id=ID` の形式も使えます。
 
-CoreMIDI を出しながら HID raw event と変換後の event を確認したい場合:
+MIDI を出しながら HID raw event と変換後の event を確認したい場合:
 ```sh
 php run.php --debug-events
 ```
 
 `--debug-events` は各出力モードと併用できます。`both` でも変換後のJSON eventは重複出力しません。
-`--test-note` は出力モードに関係なくCoreMIDIへテスト音を送り、`--dump-hid` はMIDIを作らずHIDの生データだけを表示します。
+`--test-note` は出力モードに関係なく MIDI へテスト音を送り、`--dump-hid` はMIDIを作らずHIDの生データだけを表示します。
 
-HID input を使わず、CoreMIDI source からテストノートだけを送る場合:
+HID input を使わず、MIDI でテストノートだけを送る場合:
 ```sh
 php run.php --test-note C4
 ```
 
-CoreMIDI output を作らず、HID input の raw 値だけを確認する場合:
+MIDI ポートを開かず、HID input の raw 値だけを確認する場合:
 ```sh
 php run.php --dump-hid
 ```
@@ -93,7 +106,7 @@ php run.php --midi-channel 1
 ```
 
 起動すると `Press Ctrl+C to stop.` が表示されます。対象の Keyboardmania 専用コントローラーがまだ認識されていない場合は、デバイスが認識されるまで待機します。
-音楽アプリ側では MIDI 入力として `KeyboardMania Virtual MIDI` を選択してください。
+音楽アプリ側では、macOS の場合は `KeyboardMania Virtual MIDI`、Windows の場合はループバックの受信側を選択してください。
 
 ## Troubleshooting
 
@@ -119,4 +132,4 @@ php run.php --dump-hid
 php run.php --dump-hid --dump-hid-snapshots
 ```
 
-snapshot 内の `raw_value` が変わっていれば keymap/変換側、変わっていなければ IOHID の読み取り側を見直します。
+snapshot 内の `raw_value` が変わっていれば keymap/変換側、変わっていなければ HID の読み取り側を見直します。

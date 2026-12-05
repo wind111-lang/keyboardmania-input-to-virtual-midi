@@ -9,17 +9,17 @@ use KeyboardManiaInputToVirtualMidi\Contract\ControllerEventOutput;
 class ControllerEventMapper
 {
     /**
-     * @var array<string, string>
+     * @var array<array-key, string>
      */
     private readonly array $keyMap;
 
     /**
-     * @var array<string, string>
+     * @var array<array-key, string>
      */
     private readonly array $axisMap;
 
     /**
-     * @var array<string, string>
+     * @var array<array-key, string>
      */
     private readonly array $buttonMap;
 
@@ -194,7 +194,7 @@ class ControllerEventMapper
     }
 
     /**
-     * @return array<string, string>
+     * @return array<array-key, string>
      */
     private function normalizeStringMap(mixed $map): array
     {

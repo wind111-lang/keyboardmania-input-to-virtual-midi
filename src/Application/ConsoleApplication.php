@@ -9,6 +9,8 @@ use KeyboardManiaInputToVirtualMidi\Input\HidInputToVirtualMidi;
 use KeyboardManiaInputToVirtualMidi\Output\CompositeEventOutput;
 use KeyboardManiaInputToVirtualMidi\Output\CoreMidiOutput;
 use KeyboardManiaInputToVirtualMidi\Output\JsonEventOutput;
+use KeyboardManiaInputToVirtualMidi\Input\WindowsHidInput;
+use KeyboardManiaInputToVirtualMidi\Output\WinMmOutput;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
@@ -35,15 +37,25 @@ readonly class ConsoleApplication
                 return 0;
             }
 
+            if ($options['list_midi_outputs']) {
+                if (PHP_OS_FAMILY !== 'Windows') {
+                    throw new RuntimeException('--list-midi-outputs is available on Windows.');
+                }
+                $ports = WinMmOutput::ports();
+                foreach ($ports as $id => $name) {
+                    fwrite(STDOUT, "#{$id}\t{$name}\n");
+                }
+                if ($ports === []) {
+                    fwrite(STDERR, "No WinMM MIDI output ports found. Create a loopback port first.\n");
+                }
+                return 0;
+            }
+
             if ($options['test_note'] !== null) {
                 $this->runMidiTest($options);
             }
 
             $config = $this->loadConfig($options['config']);
-
-            if ($options['dump_hid']) {
-                $this->runHidDump($options, $config);
-            }
 
             $this->runInput($options, $config);
         } catch (JsonException $exception) {
@@ -66,6 +78,7 @@ readonly class ConsoleApplication
      *     debug_events: bool,
      *     dump_hid: bool,
      *     dump_hid_snapshots: bool,
+     *     list_midi_outputs: bool,
      *     help: bool
      * }
      */
@@ -83,6 +96,7 @@ readonly class ConsoleApplication
             'dump_hid' => false,
             'dump_hid_snapshots' => false,
             'help' => false,
+            'list_midi_outputs' => false,
         ];
 
         for ($index = 1; $index < count($argv); $index++) {
@@ -167,6 +181,11 @@ readonly class ConsoleApplication
                 continue;
             }
 
+            if ($argument === '--list-midi-outputs') {
+                $options['list_midi_outputs'] = true;
+                continue;
+            }
+
             if ($argument === '--debug-events') {
                 $options['debug_events'] = true;
                 continue;
@@ -204,33 +223,11 @@ readonly class ConsoleApplication
      */
     private function runInput(array $options, array $config): never
     {
-        $runner = new HidInputToVirtualMidi(
+        $input = PHP_OS_FAMILY === 'Windows' ? WindowsHidInput::class : HidInputToVirtualMidi::class;
+        $runner = new $input(
             $config,
-            $this->createOutput($options),
+            $options['dump_hid'] ? null : $this->createOutput($options),
             $options['dump_hid'] || $options['debug_events'],
-            $options['dump_hid_snapshots'],
-            $options['vendor_id'],
-            $options['product_id'],
-        );
-
-        $runner->run();
-    }
-
-    /**
-     * @param array{
-     *     vendor_id: int|null,
-     *     product_id: int,
-     *     dump_hid: bool,
-     *     dump_hid_snapshots: bool
-     * } $options
-     * @param array<string, mixed> $config
-     */
-    private function runHidDump(array $options, array $config): never
-    {
-        $runner = new HidInputToVirtualMidi(
-            $config,
-            null,
-            $options['dump_hid'],
             $options['dump_hid_snapshots'],
             $options['vendor_id'],
             $options['product_id'],
@@ -244,7 +241,7 @@ readonly class ConsoleApplication
      */
     private function runMidiTest(array $options): never
     {
-        $output = new CoreMidiOutput(
+        $output = $this->midiOutput(
             $options['midi_source'],
             $options['midi_channel'],
             $options['debug_events'],
@@ -286,13 +283,20 @@ readonly class ConsoleApplication
     {
         return match ($options['output']) {
             'json' => new JsonEventOutput(),
-            'midi' => new CoreMidiOutput($options['midi_source'], $options['midi_channel'], $options['debug_events']),
-            // JSONはJsonEventOutputが担当し、CoreMIDI側での二重出力を避ける。
+            'midi' => $this->midiOutput($options['midi_source'], $options['midi_channel'], $options['debug_events']),
+            // Emit mapped JSON once, through JsonEventOutput.
             'both' => new CompositeEventOutput([
                 new JsonEventOutput(),
-                new CoreMidiOutput($options['midi_source'], $options['midi_channel']),
+                $this->midiOutput($options['midi_source'], $options['midi_channel']),
             ]),
         };
+    }
+
+    private function midiOutput(string $name, int $channel, bool $debug = false): ControllerEventOutput
+    {
+        return PHP_OS_FAMILY === 'Windows'
+            ? new WinMmOutput($name, $channel, $debug)
+            : new CoreMidiOutput($name, $channel, $debug);
     }
 
     /**
@@ -457,10 +461,11 @@ Options:
   -c, --config PATH   Keymap JSON file (default: project config/keymap.json)
       --vendor-id ID  Match Vendor ID instead of manufacturer KONAMI
       --product-id ID HID USB product ID (default: 0x0010)
-      --midi-source N CoreMIDI source name (default: KeyboardMania Virtual MIDI)
+      --midi-source N macOS source / Windows output name or #ID (default: KeyboardMania Virtual MIDI)
+      --list-midi-outputs   List available Windows MIDI outputs
       --midi-channel N MIDI channel, 1-16 (default: 1)
       --debug-events Also print HID and mapped events in the selected output mode
-      --test-note N   Send a repeating CoreMIDI test note without reading HID input
+      --test-note N   Send a repeating MIDI test note without reading HID input
       --dump-hid      Print raw HID initial values and changes without MIDI output
       --dump-hid-snapshots
                      Also print one raw HID snapshot per second

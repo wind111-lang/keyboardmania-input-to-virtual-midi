@@ -1,6 +1,6 @@
 {
   "name": "wind111-lang/keyboardmania-input-to-virtual-midi",
-  "description": "Read Keyboardmania controller input from HID and publish CoreMIDI events.",
+  "description": "Read Keyboardmania controller input from HID and send MIDI events on macOS and Windows.",
   "type": "project",
   "license": "proprietary",
   "require": {
@@ -12,7 +12,8 @@
     "analyse": "phpstan analyse",
     "test": [
       "php tests/ConsoleApplicationTest.php",
-      "php tests/MatchingDictionaryTest.php"
+      "php tests/MatchingDictionaryTest.php",
+      "php tests/WindowsHidReportTest.php"
     ]
   },
   "autoload": {
